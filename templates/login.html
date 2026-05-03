@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Login — FICS{% endblock %}
+{% block content %}
+<div class="auth-card">
+  <div class="auth-logo">
+    <div class="auth-logo-icon"><i class="fa-solid fa-shield-halved"></i></div>
+    <h1>FICS</h1>
+    <p>File Integrity Checking System</p>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div style="margin-bottom:16px;">
+      {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}" style="position:relative;top:auto;right:auto;animation:none;">
+        <i class="fa-solid {% if cat == 'success' %}fa-circle-check{% elif cat == 'danger' %}fa-circle-xmark{% else %}fa-circle-info{% endif %}"></i>
+        <span>{{ msg }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <form method="POST" action="{{ url_for('auth.login') }}" autocomplete="off">
+    <div class="form-group">
+      <label class="form-label" for="username">Username</label>
+      <input class="form-control" type="text" id="username" name="username"
+             placeholder="Enter username" required autocomplete="username"/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control" type="password" id="password" name="password"
+             placeholder="Enter password" required autocomplete="current-password"/>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full mt-2">
+      <i class="fa-solid fa-right-to-bracket"></i> Sign In
+    </button>
+  </form>
+
+  <p style="text-align:center;margin-top:20px;font-size:0.82rem;color:var(--text-muted);">
+    No account? <a href="{{ url_for('auth.register') }}">Register here</a>
+  </p>
+</div>
+{% endblock %}

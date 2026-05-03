@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Register — FICS{% endblock %}
+{% block content %}
+<div class="auth-card" style="max-width:460px;">
+  <div class="auth-logo">
+    <div class="auth-logo-icon"><i class="fa-solid fa-user-plus"></i></div>
+    <h1>FICS</h1>
+    <p>Create Analyst Account</p>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div style="margin-bottom:16px;display:flex;flex-direction:column;gap:6px;">
+      {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}" style="position:relative;top:auto;right:auto;animation:none;">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <span>{{ msg }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <form method="POST" action="{{ url_for('auth.register') }}" autocomplete="off">
+    <div class="form-group">
+      <label class="form-label" for="username">Username</label>
+      <input class="form-control" type="text" id="username" name="username"
+             placeholder="min. 3 characters" required/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="email">Email</label>
+      <input class="form-control" type="email" id="email" name="email"
+             placeholder="analyst@example.com" required/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control" type="password" id="password" name="password"
+             placeholder="min. 8 characters" required/>
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="confirm_password">Confirm Password</label>
+      <input class="form-control" type="password" id="confirm_password" name="confirm_password"
+             placeholder="Repeat password" required/>
+    </div>
+    <button type="submit" class="btn btn-primary btn-full mt-2">
+      <i class="fa-solid fa-user-plus"></i> Create Account
+    </button>
+  </form>
+  <p style="text-align:center;margin-top:20px;font-size:0.82rem;color:var(--text-muted);">
+    Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
+  </p>
+</div>
+{% endblock %}

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="referrer" content="strict-origin-when-cross-origin"/>
+  <title>{% block title %}FICS — File Integrity Checking System{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+{% if current_user.is_authenticated %}
+<!-- ── Sidebar Navigation ───────────────────────────────────────── -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+    <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+    <div class="brand-text">
+      <span class="brand-name">FICS</span>
+      <span class="brand-sub">Integrity System</span>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="{{ url_for('files.dashboard') }}" class="nav-item {% if request.endpoint == 'files.dashboard' %}active{% endif %}">
+      <i class="fa-solid fa-gauge-high"></i><span>Dashboard</span>
+    </a>
+    <a href="{{ url_for('files.upload') }}" class="nav-item {% if request.endpoint == 'files.upload' %}active{% endif %}">
+      <i class="fa-solid fa-upload"></i><span>Upload File</span>
+    </a>
+    {% if current_user.role == 'admin' %}
+    <div class="nav-section-label">ADMIN</div>
+    <a href="{{ url_for('admin.audit_logs') }}" class="nav-item {% if request.endpoint == 'admin.audit_logs' %}active{% endif %}">
+      <i class="fa-solid fa-scroll"></i><span>Audit Logs</span>
+    </a>
+    <a href="{{ url_for('admin.users') }}" class="nav-item {% if request.endpoint == 'admin.users' %}active{% endif %}">
+      <i class="fa-solid fa-users"></i><span>Users</span>
+    </a>
+    {% endif %}
+  </nav>
+
+  <div class="sidebar-user">
+    <div class="user-avatar">{{ current_user.username[0].upper() }}</div>
+    <div class="user-info">
+      <span class="user-name">{{ current_user.username }}</span>
+      <span class="user-role role-{{ current_user.role }}">{{ current_user.role }}</span>
+    </div>
+    <a href="{{ url_for('auth.logout') }}" class="logout-btn" title="Logout">
+      <i class="fa-solid fa-right-from-bracket"></i>
+    </a>
+  </div>
+</aside>
+
+<!-- ── Top Bar ─────────────────────────────────────────────────── -->
+<div class="topbar">
+  <button class="sidebar-toggle" id="sidebarToggle">
+    <i class="fa-solid fa-bars"></i>
+  </button>
+  <div class="topbar-breadcrumb">{% block breadcrumb %}Dashboard{% endblock %}</div>
+  <div class="topbar-right">
+    <div class="status-dot active" title="System Operational"></div>
+    <span class="topbar-clock" id="topbarClock"></span>
+  </div>
+</div>
+
+<main class="main-content" id="mainContent">
+{% else %}
+<main class="auth-layout">
+{% endif %}
+
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-container" id="flashContainer">
+      {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}">
+        <i class="fa-solid {% if cat == 'success' %}fa-circle-check{% elif cat == 'danger' %}fa-circle-xmark{% elif cat == 'warning' %}fa-triangle-exclamation{% else %}fa-circle-info{% endif %}"></i>
+        <span>{{ msg }}</span>
+        <button onclick="this.parentElement.remove()" class="flash-close">&times;</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  {% block content %}{% endblock %}
+
+{% if current_user.is_authenticated %}
+</main>
+{% else %}
+</main>
+{% endif %}
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}File: {{ file.original_filename }} — FICS{% endblock %}
+{% block breadcrumb %}Files / {{ file.original_filename | truncate(30) }}{% endblock %}
+{% block content %}
+<div class="page-body">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-file-shield text-cyan"></i> {{ file.original_filename }}</h2>
+      <p>Uploaded {{ file.uploaded_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC &bull; File ID: {{ file.id }}</p>
+    </div>
+    <div class="flex gap-2" style="flex-wrap:wrap;">
+      <a href="{{ url_for('files.compare', file_id=file.id) }}" class="btn btn-primary">
+        <i class="fa-solid fa-code-compare"></i> Compare
+      </a>
+      <a href="{{ url_for('files.export_report', file_id=file.id) }}" class="btn btn-secondary">
+        <i class="fa-solid fa-download"></i> Export JSON
+      </a>
+      <a href="{{ url_for('files.dashboard') }}" class="btn btn-secondary">
+        <i class="fa-solid fa-arrow-left"></i> Back
+      </a>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+
+    <!-- Forensic Metadata -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-magnifying-glass"></i> Forensic Metadata</div>
+      </div>
+      <div class="card-body">
+        <table class="meta-table" style="width:100%;">
+          <tr><td>Filename</td><td>{{ file.original_filename }}</td></tr>
+          <tr><td>File Size</td><td>{{ file.file_size }} bytes ({{ (file.file_size/1024)|round(1) }} KB)</td></tr>
+          <tr><td>MIME Type</td><td>{{ file.mime_type or 'Unknown' }}</td></tr>
+          <tr><td>Extension</td><td>{{ file.file_extension or 'N/A' }}</td></tr>
+          <tr><td>Upload IP</td><td>{{ file.upload_ip or 'N/A' }}</td></tr>
+          <tr><td>Uploaded At</td><td>{{ file.uploaded_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC</td></tr>
+          <tr><td>File Created</td><td>{{ file.file_created_at.strftime('%Y-%m-%d %H:%M:%S') if file.file_created_at else 'N/A' }}</td></tr>
+          <tr><td>File Modified</td><td>{{ file.file_modified_at.strftime('%Y-%m-%d %H:%M:%S') if file.file_modified_at else 'N/A' }}</td></tr>
+          <tr><td>File Accessed</td><td>{{ file.file_accessed_at.strftime('%Y-%m-%d %H:%M:%S') if file.file_accessed_at else 'N/A' }}</td></tr>
+          <tr><td>Stored As</td><td style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{{ file.stored_filename }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <!-- Hash Values -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-hashtag"></i> Cryptographic Hashes</div>
+        <span class="badge badge-info" style="font-size:0.65rem;">HMAC Verified</span>
+      </div>
+      <div class="card-body">
+        {% if hashes %}
+        <div class="hash-grid">
+          {% for h in hashes %}
+          <div class="hash-row {{ 'hash-valid' if h.valid else 'hash-tampered' }}">
+            <div class="hash-algo">{{ h.algorithm }}</div>
+            <div class="hash-value">{{ h.value }}</div>
+            <button class="hash-copy" title="Copy hash">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+          </div>
+          {% if not h.valid %}
+          <div style="padding:6px 10px;background:rgba(255,82,82,0.1);border-radius:4px;font-size:0.75rem;color:var(--red);">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            HMAC signature mismatch — hash record may have been tampered with!
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted" style="font-size:0.85rem;">No hashes found for this file.</p>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Integrity Status -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-shield-check"></i> Integrity Status</div>
+    </div>
+    <div class="card-body">
+      {% set all_valid = hashes | selectattr('valid') | list | length == hashes | length %}
+      {% if all_valid %}
+      <div class="result-banner identical">
+        <div class="result-icon"><i class="fa-solid fa-shield-check"></i></div>
+        <div>
+          <div class="result-title">All Hash Signatures Valid</div>
+          <div class="result-sub">All {{ hashes|length }} HMAC signatures verified — no database tampering detected.</div>
+        </div>
+      </div>
+      {% else %}
+      <div class="result-banner modified">
+        <div class="result-icon"><i class="fa-solid fa-shield-exclamation"></i></div>
+        <div>
+          <div class="result-title">Integrity Warning</div>
+          <div class="result-sub">One or more hash records failed HMAC verification. Potential database tampering!</div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

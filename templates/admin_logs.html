@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs — FICS{% endblock %}
+{% block breadcrumb %}Admin / Audit Logs{% endblock %}
+{% block content %}
+<div class="page-body">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-scroll text-cyan"></i> Audit Logs</h2>
+      <p>Immutable forensic trail of all system activity.</p>
+    </div>
+    <!-- Filter -->
+    <form method="GET" style="display:flex;gap:8px;align-items:center;">
+      <select name="action" class="form-control" style="width:auto;padding:8px 12px;">
+        <option value="">All Actions</option>
+        {% for a in actions %}
+        <option value="{{ a }}" {% if a == current_action %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-secondary btn-sm">Filter</button>
+      {% if current_action %}<a href="{{ url_for('admin.audit_logs') }}" class="btn btn-secondary btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-list-check"></i> Activity Records</div>
+      <span class="text-muted" style="font-size:0.78rem;">{{ logs.total }} total entries</span>
+    </div>
+
+    {% if logs.items %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Timestamp (UTC)</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>IP Address</th>
+            <th>Status</th>
+            <th>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs.items %}
+          <tr>
+            <td class="mono text-muted">{{ log.id }}</td>
+            <td class="mono" style="font-size:0.75rem;white-space:nowrap;">{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td style="font-size:0.82rem;">
+              {% if log.actor %}
+              <span style="font-weight:500;">{{ log.actor.username }}</span>
+              {% else %}
+              <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="badge
+                {% if 'LOGIN' in log.action %}badge-info
+                {% elif 'UPLOAD' in log.action or 'HASH' in log.action %}badge-success
+                {% elif 'FAILED' in log.action or 'REJECT' in log.action %}badge-danger
+                {% elif 'COMPARE' in log.action %}badge-warning
+                {% else %}badge-muted{% endif %}">
+                {{ log.action }}
+              </span>
+            </td>
+            <td class="mono text-muted" style="font-size:0.75rem;">{{ log.ip_address or '—' }}</td>
+            <td>
+              {% if log.success %}
+              <span class="text-green" style="font-size:0.75rem;"><i class="fa-solid fa-check"></i> OK</span>
+              {% else %}
+              <span class="text-red" style="font-size:0.75rem;"><i class="fa-solid fa-xmark"></i> FAIL</span>
+              {% endif %}
+            </td>
+            <td style="font-size:0.75rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" class="mono text-muted" title="{{ log.detail or '' }}">
+              {{ log.detail | truncate(60) if log.detail else '—' }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if logs.pages > 1 %}
+    <div style="display:flex;gap:6px;justify-content:center;padding:16px;">
+      {% if logs.has_prev %}
+      <a href="{{ url_for('admin.audit_logs', page=logs.prev_num, action=current_action) }}" class="btn btn-secondary btn-sm">‹ Prev</a>
+      {% endif %}
+      <span style="padding:6px 12px;font-size:0.82rem;color:var(--text-muted);">
+        Page {{ logs.page }} of {{ logs.pages }}
+      </span>
+      {% if logs.has_next %}
+      <a href="{{ url_for('admin.audit_logs', page=logs.next_num, action=current_action) }}" class="btn btn-secondary btn-sm">Next ›</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="empty-state">
+      <i class="fa-solid fa-scroll"></i>
+      <p>No log entries found.</p>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

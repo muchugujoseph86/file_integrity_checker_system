@@ -1,0 +1,521 @@
+{% extends "base.html" %}
+{% block title %}Compare — {{ original.original_filename }} — FICS{% endblock %}
+{% block breadcrumb %}Compare / {{ original.original_filename | truncate(25) }}{% endblock %}
+{% block content %}
+<div class="page-body">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-code-compare text-cyan"></i> File Comparison</h2>
+      <p>Upload a second file to compare against the stored original.</p>
+    </div>
+    <a href="{{ url_for('files.file_detail', file_id=original.id) }}" class="btn btn-secondary">
+      <i class="fa-solid fa-arrow-left"></i> Back to File
+    </a>
+  </div>
+
+  <!-- File info row -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;">
+    <div class="card" style="margin:0;">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-file text-cyan"></i> Original File</div>
+        <span class="badge badge-info">STORED</span>
+      </div>
+      <div class="card-body">
+        <table class="meta-table" style="width:100%;">
+          <tr><td>Filename</td><td>{{ original.original_filename }}</td></tr>
+          <tr><td>Size</td><td>{{ orig_meta.file_size_human }}</td></tr>
+          <tr><td>Type</td><td>{{ orig_meta.mime_type }}</td></tr>
+          <tr><td>Uploaded</td><td>{{ original.uploaded_at.strftime('%Y-%m-%d %H:%M') }} UTC</td></tr>
+        </table>
+        <div class="hash-grid mt-2" style="margin-top:12px;">
+          {% for algo in ['md5','sha1','sha256','sha512'] %}{% if orig_hashes.get(algo) %}
+          <div class="hash-row" style="font-size:0.75rem;">
+            <div class="hash-algo" style="font-size:0.7rem;">{{ algo }}</div>
+            <div class="hash-value" style="font-size:0.72rem;">{{ orig_hashes[algo] }}</div>
+          </div>{% endif %}{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin:0;">
+      <div class="card-header">
+        <div class="card-title"><i class="fa-solid fa-file-circle-question text-amber"></i> Comparison File</div>
+        <span class="badge badge-warning">UPLOAD TO COMPARE</span>
+      </div>
+      <div class="card-body">
+        <form method="POST" enctype="multipart/form-data" id="compareForm">
+          <div class="upload-zone" style="padding:28px 16px;">
+            <input type="file" name="compare_file" id="compareInput" required/>
+            <div class="upload-icon" style="font-size:1.8rem;"><i class="fa-solid fa-file-arrow-up"></i></div>
+            <div class="upload-title" style="font-size:0.9rem;">Drop suspected file here</div>
+            <div class="upload-sub" style="font-size:0.75rem;">Compared byte-by-byte against original</div>
+            <div class="upload-file-name"></div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full mt-2" id="compareBtn">
+            <i class="fa-solid fa-code-compare"></i> Run Comparison
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  {% if result %}
+  <!-- ── Verdict Banner ──────────────────────────────────────────────── -->
+  <div class="result-banner {{ 'identical' if result.identical else 'modified' }}">
+    <div class="result-icon">
+      <i class="fa-solid {{ 'fa-shield-check' if result.identical else 'fa-triangle-exclamation' }}"></i>
+    </div>
+    <div style="flex:1;">
+      <div class="result-title">
+        {{ 'FILES ARE IDENTICAL' if result.identical else 'TAMPERING DETECTED — FILES DIFFER' }}
+      </div>
+      <div class="result-sub">
+        Comparison: <strong>{{ result.comp_filename }}</strong>
+        &bull; Size: {{ result.comp_meta.file_size_human }}
+        &bull; Type: {{ result.comp_meta.mime_type }}
+      </div>
+    </div>
+    <!-- PDF Report button — re-submits compare form with hidden target -->
+    <form method="POST" enctype="multipart/form-data"
+          action="{{ url_for('files.export_compare_pdf', file_id=original.id) }}"
+          id="pdfForm" style="display:none;"></form>
+    <button class="btn btn-secondary" id="pdfReportBtn" title="Download PDF Report">
+      <i class="fa-solid fa-file-pdf"></i> PDF Report
+    </button>
+  </div>
+
+  <!-- ── Percentage Changed ─────────────────────────────────────────── -->
+  {% set diff = result.diff %}
+  {% set stats = diff.stats %}
+  {% if not result.identical %}
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-percent text-amber"></i> Change Impact Summary</div>
+    </div>
+    <div class="card-body">
+      {% if diff.type == 'text' %}
+      <div class="change-stats-row">
+        <div class="change-stat-box">
+          <div class="change-stat-num" style="color:var(--amber);">{{ stats.pct_changed }}%</div>
+          <div class="change-stat-lbl">Lines Changed</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num" style="color:var(--amber);">{{ stats.pct_chars_changed }}%</div>
+          <div class="change-stat-lbl">Chars Changed</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-green">{{ stats.added }}</div>
+          <div class="change-stat-lbl">Lines Added</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-red">{{ stats.removed }}</div>
+          <div class="change-stat-lbl">Lines Removed</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-amber">{{ stats.changed }}</div>
+          <div class="change-stat-lbl">Lines Modified</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-cyan">{{ stats.pages_with_changes }}</div>
+          <div class="change-stat-lbl">Pages Affected</div>
+        </div>
+      </div>
+      {% set pct = stats.pct_changed %}
+      {% set bar_class = 'low' if pct < 15 else ('mid' if pct < 50 else '') %}
+      <div style="font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;">
+        Overall Line Change Rate
+      </div>
+      <div class="pct-bar-wrap">
+        <div class="pct-bar-fill {{ bar_class }}" style="width:{{ [pct, 100] | min }}%;"></div>
+        <div class="pct-bar-label" style="color:{% if pct < 15 %}var(--green){% elif pct < 50 %}var(--amber){% else %}var(--red){% endif %};">
+          {{ pct }}% of original lines changed
+        </div>
+      </div>
+      {% elif diff.type == 'binary' %}
+      <div class="change-stats-row">
+        <div class="change-stat-box">
+          <div class="change-stat-num" style="color:var(--amber);">{{ stats.pct_changed }}%</div>
+          <div class="change-stat-lbl">Bytes Changed</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-red">{{ stats.total_diff_bytes }}</div>
+          <div class="change-stat-lbl">Differing Bytes</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num text-cyan">{{ stats.size_a }}</div>
+          <div class="change-stat-lbl">Original Bytes</div>
+        </div>
+        <div class="change-stat-box">
+          <div class="change-stat-num" style="color:{% if stats.size_changed %}var(--red){% else %}var(--green){% endif %};">
+            {{ stats.size_b }}
+          </div>
+          <div class="change-stat-lbl">Comparison Bytes</div>
+        </div>
+      </div>
+      {% set pct = stats.pct_changed %}
+      <div style="font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px;">
+        Byte Change Rate
+      </div>
+      <div class="pct-bar-wrap">
+        <div class="pct-bar-fill" style="width:{{ [pct, 100] | min }}%;"></div>
+        <div class="pct-bar-label text-red">{{ pct }}% of original bytes changed</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ── Hash Comparison Table ──────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-table-list"></i> Hash Comparison</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Algorithm</th><th>Original Hash</th><th>Comparison Hash</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+          {% for h in result.hash_comparison %}
+          <tr>
+            <td><span class="badge badge-info">{{ h.algorithm }}</span></td>
+            <td class="mono" style="font-size:0.72rem;color:var(--text-secondary);">{{ h.original }}</td>
+            <td class="mono" style="font-size:0.72rem;color:{% if h.match %}var(--green){% else %}var(--red){% endif %};">{{ h.comparison }}</td>
+            <td>
+              {% if h.match %}<span class="badge badge-success"><i class="fa-solid fa-check"></i> Match</span>
+              {% else %}<span class="badge badge-danger"><i class="fa-solid fa-xmark"></i> Mismatch</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if not result.identical %}
+  <!-- ── Detailed Diff ───────────────────────────────────────────────── -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-magnifying-glass-chart"></i> Change Detection</div>
+      {% if diff.truncated %}<span class="badge badge-warning">Large file — truncated view</span>{% endif %}
+    </div>
+    <div class="card-body">
+
+      {% if diff.type == 'text' %}
+      <!-- TEXT diff tabs -->
+      <div class="diff-tabs">
+        <button class="diff-tab active" data-group="td" data-target="td-split">Split View</button>
+        <button class="diff-tab" data-group="td" data-target="td-pages">Page View</button>
+        <button class="diff-tab" data-group="td" data-target="td-unified">Raw Unified</button>
+      </div>
+
+      <!-- SPLIT VIEW -->
+      <div id="td-split" class="diff-panel active" data-group="td">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:4px;">
+          <div style="padding:6px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px 0 0 0;font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);">
+            <i class="fa-solid fa-file text-cyan"></i> Original
+          </div>
+          <div style="padding:6px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-left:0;border-radius:0 4px 0 0;font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);">
+            <i class="fa-solid fa-file-circle-question text-amber"></i> Comparison
+          </div>
+        </div>
+        <div class="diff-viewer" style="max-height:700px;" id="splitDiffViewer">
+          {% for row in diff.lines %}
+          {% set rtype = row.type %}
+          {% set sign = '+' if rtype == 'added' else ('-' if rtype == 'removed' else ('~' if rtype == 'replace' else ' ')) %}
+          <div class="diff-split-row row-{{ rtype }}">
+            <!-- Left cell: original -->
+            <div class="diff-cell">
+              <div class="diff-ln">{{ row.line_a or '' }}</div>
+              <div class="diff-sign">{% if rtype in ('removed','replace') %}-{% else %}&nbsp;{% endif %}</div>
+              <div class="diff-code">{{ row.html_a | safe }}</div>
+            </div>
+            <!-- Right cell: comparison -->
+            <div class="diff-cell">
+              <div class="diff-ln">{{ row.line_b or '' }}</div>
+              <div class="diff-sign">{% if rtype in ('added','replace') %}+{% else %}&nbsp;{% endif %}</div>
+              <div class="diff-code">{{ row.html_b | safe }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div style="margin-top:8px;display:flex;gap:16px;font-size:0.75rem;">
+          <span><mark class="ch-del" style="padding:2px 6px;">■</mark> Removed chars</span>
+          <span><mark class="ch-add" style="padding:2px 6px;">■</mark> Added chars</span>
+        </div>
+      </div>
+
+      <h3>Detected Changes</h3>
+
+{% for change in diff.changes %}
+  <div class="change-block">
+    <strong>{{ change.type | upper }}</strong><br>
+
+    {% if change.original %}
+      <div class="old">Original: {{ change.original }}</div>
+    {% endif %}
+
+    {% if change.modified %}
+      <div class="new">Modified: {{ change.modified }}</div>
+    {% endif %}
+  </div>
+{% endfor %}
+
+      <!-- PAGE VIEW -->
+      <div id="td-pages" class="diff-panel" data-group="td">
+        <div class="page-nav" id="pageNav">
+          <div class="page-nav-title">
+            <i class="fa-solid fa-book-open"></i>
+            Pages — red pages contain changes ({{ stats.pages_with_changes }} of {{ stats.total_pages }} changed)
+          </div>
+          {% for pg in diff.pages %}
+          <button class="pg-btn {% if pg.has_changes %}has-changes{% endif %} {% if loop.first %}active{% endif %}"
+                  data-page="{{ pg.page_number }}"
+                  data-start="{{ pg.start_index }}"
+                  data-end="{{ pg.end_index }}"
+                  title="Page {{ pg.page_number }}: {{ pg.changed_lines }} changed lines">
+            {{ pg.page_number }}
+          </button>
+          {% endfor %}
+        </div>
+
+        <!-- Page content area -->
+        <div style="display:flex;gap:8px;margin-bottom:8px;align-items:center;">
+          <span id="pageLabel" style="font-family:var(--font-mono);font-size:0.82rem;color:var(--cyan);">Page 1</span>
+          <span id="pageChangedLabel" style="font-size:0.75rem;color:var(--text-muted);"></span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:0;margin-bottom:4px;">
+          <div style="padding:6px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:4px 0 0 0;font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);">
+            Original
+          </div>
+          <div style="padding:6px 12px;background:var(--bg-elevated);border:1px solid var(--border);border-left:0;border-radius:0 4px 0 0;font-size:0.7rem;letter-spacing:1px;text-transform:uppercase;color:var(--text-muted);">
+            Comparison
+          </div>
+        </div>
+        <div class="diff-viewer" style="max-height:700px;" id="pageDiffViewer"></div>
+      </div>
+
+      <!-- UNIFIED -->
+      <div id="td-unified" class="diff-panel" data-group="td">
+        <div class="diff-viewer" style="padding:14px;max-height:600px;">
+          <pre style="margin:0;font-family:var(--font-mono);font-size:0.76rem;color:var(--text-secondary);white-space:pre-wrap;">{{ diff.unified | e }}</pre>
+        </div>
+      </div>
+
+      {% elif diff.type == 'binary' %}
+      <!-- BINARY diff tabs -->
+      <div class="diff-tabs">
+        <button class="diff-tab active" data-group="bd" data-target="bd-text">Text View</button>
+        <button class="diff-tab" data-group="bd" data-target="bd-offset">Offset Table</button>
+        <button class="diff-tab" data-group="bd" data-target="bd-hex">Hex Dump</button>
+      </div>
+
+      <!-- TEXT VIEW for binary -->
+      <div id="bd-text" class="diff-panel active" data-group="bd">
+        <p style="font-size:0.82rem;color:var(--text-secondary);margin-bottom:12px;">
+          Showing printable text context around each changed byte. Red = original, Green = comparison.
+        </p>
+        <div class="diff-viewer" style="max-height:500px;">
+          {% for d in diff.differences %}
+          <div class="diff-split-row row-replace">
+            <div class="diff-cell">
+              <div class="diff-ln" style="min-width:90px;font-size:0.65rem;">{{ d.offset_hex }}</div>
+              <div class="diff-sign">-</div>
+              <div class="diff-code">
+                <mark class="ch-del">{{ d.original }}</mark>
+                <span style="color:var(--text-muted);margin-left:8px;font-size:0.72rem;">{{ d.orig_char }}  ·  {{ d.context_text }}</span>
+              </div>
+            </div>
+            <div class="diff-cell">
+              <div class="diff-ln" style="min-width:90px;font-size:0.65rem;">{{ d.offset_hex }}</div>
+              <div class="diff-sign">+</div>
+              <div class="diff-code">
+                <mark class="ch-add">{{ d.comparison }}</mark>
+                <span style="color:var(--text-muted);margin-left:8px;font-size:0.72rem;">{{ d.comp_char }}</span>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+          {% if diff.stats.truncated %}
+          <div style="padding:10px;text-align:center;color:var(--text-muted);font-size:0.78rem;">
+            … showing first {{ diff.differences | length }} differences …
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- OFFSET TABLE -->
+      <div id="bd-offset" class="diff-panel" data-group="bd">
+        <div class="diff-viewer">
+          <table style="width:100%;border-collapse:collapse;">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:8px 12px;font-size:0.65rem;letter-spacing:1px;color:var(--text-muted);text-align:left;">Offset</th>
+                <th style="padding:8px 12px;font-size:0.65rem;letter-spacing:1px;color:var(--text-muted);text-align:left;">Orig (hex)</th>
+                <th style="padding:8px 12px;font-size:0.65rem;letter-spacing:1px;color:var(--text-muted);text-align:left;">Orig (char)</th>
+                <th style="padding:8px 12px;font-size:0.65rem;letter-spacing:1px;color:var(--text-muted);text-align:left;">Comp (hex)</th>
+                <th style="padding:8px 12px;font-size:0.65rem;letter-spacing:1px;color:var(--text-muted);text-align:left;">Comp (char)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for d in diff.differences %}
+              <tr style="border-bottom:1px solid rgba(30,45,71,0.3);">
+                <td class="hex-offset" style="padding:5px 12px;font-family:var(--font-mono);font-size:0.78rem;">{{ d.offset_hex }}</td>
+                <td style="padding:5px 12px;font-family:var(--font-mono);font-size:0.78rem;color:var(--red);">{{ d.original }}</td>
+                <td style="padding:5px 12px;font-family:var(--font-mono);font-size:0.78rem;color:var(--red);">{{ d.orig_char }}</td>
+                <td style="padding:5px 12px;font-family:var(--font-mono);font-size:0.78rem;color:var(--green);">{{ d.comparison }}</td>
+                <td style="padding:5px 12px;font-family:var(--font-mono);font-size:0.78rem;color:var(--green);">{{ d.comp_char }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- HEX DUMP -->
+      <div id="bd-hex" class="diff-panel" data-group="bd">
+        <div class="diff-viewer">
+          <table class="hex-table">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);">
+                <th style="padding:6px 8px;font-size:0.62rem;color:var(--text-muted);">Offset</th>
+                <th style="padding:6px 8px;font-size:0.62rem;color:var(--cyan-dim);">Original Hex</th>
+                <th style="padding:6px 8px;font-size:0.62rem;color:var(--text-muted);">ASCII</th>
+                <th style="padding:6px 8px;font-size:0.62rem;color:var(--amber);">Comparison Hex</th>
+                <th style="padding:6px 8px;font-size:0.62rem;color:var(--text-muted);">ASCII</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in diff.hex_dump %}
+              <tr class="{{ 'hex-row-diff' if row.has_diff else '' }}">
+                <td class="hex-offset">{{ row.offset }}</td>
+                <td class="hex-bytes" style="color:{% if row.has_diff %}var(--red){% else %}var(--text-secondary){% endif %};">{{ row.hex_a }}</td>
+                <td class="hex-ascii">{{ row.ascii_a }}</td>
+                <td class="hex-bytes" style="color:{% if row.has_diff %}var(--green){% else %}var(--text-secondary){% endif %};">{{ row.hex_b }}</td>
+                <td class="hex-ascii">{{ row.ascii_b }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+  {% endif %}{# not identical #}
+  {% endif %}{# result #}
+
+</div>
+
+<!-- Hidden PDF form -->
+<form method="POST" enctype="multipart/form-data"
+      action="{{ url_for('files.export_compare_pdf', file_id=original.id) }}"
+      id="pdfExportForm" style="display:none;">
+  <input type="file" name="compare_file" id="pdfFileInput"/>
+</form>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Loading spinner on compare submit ────────────────────────────
+document.getElementById("compareForm").addEventListener("submit", function() {
+  const btn = document.getElementById("compareBtn");
+  btn.innerHTML = '<span class="spinner"></span> Analysing...';
+  btn.disabled = true;
+});
+
+// ── Page Navigator ──────────────────────────────────────────────
+const diffLines = {{ (result.diff.lines if result and result.diff and result.diff.lines else []) | tojson }};
+const diffPages = {{ (result.diff.pages if result and result.diff and result.diff.pages else []) | tojson }};
+
+function renderPage(startIdx, endIdx) {
+  const viewer = document.getElementById("pageDiffViewer");
+  if (!viewer) return;
+  const chunk = diffLines.slice(startIdx, endIdx);
+  let html = "";
+  chunk.forEach(row => {
+    const rtype = row.type;
+    const la = row.line_a || "";
+    const lb = row.line_b || "";
+    const ha = row.html_a || "";
+    const hb = row.html_b || "";
+    html += `<div class="diff-split-row row-${rtype}">
+      <div class="diff-cell">
+        <div class="diff-ln">${la}</div>
+        <div class="diff-sign">${(rtype==='removed'||rtype==='replace')?'-':'&nbsp;'}</div>
+        <div class="diff-code">${ha}</div>
+      </div>
+      <div class="diff-cell">
+        <div class="diff-ln">${lb}</div>
+        <div class="diff-sign">${(rtype==='added'||rtype==='replace')?'+':'&nbsp;'}</div>
+        <div class="diff-code">${hb}</div>
+      </div>
+    </div>`;
+  });
+  viewer.innerHTML = html;
+}
+
+document.querySelectorAll(".pg-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".pg-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const start   = parseInt(btn.dataset.start);
+    const end     = parseInt(btn.dataset.end);
+    const pgNum   = btn.dataset.page;
+    const pgData  = diffPages.find(p => p.page_number == pgNum);
+    document.getElementById("pageLabel").textContent = `Page ${pgNum}`;
+    const cl = document.getElementById("pageChangedLabel");
+    if (pgData && pgData.has_changes) {
+      cl.textContent = `⚠ ${pgData.changed_lines} changed line(s) on this page`;
+      cl.style.color = "var(--amber)";
+    } else {
+      cl.textContent = "No changes on this page";
+      cl.style.color = "var(--green)";
+    }
+    renderPage(start, end);
+    document.getElementById("pageDiffViewer")?.scrollTo(0, 0);
+  });
+});
+// Render first page automatically
+if (diffLines.length && diffPages.length) {
+  renderPage(0, diffPages[0]?.end_index || 50);
+  const cl = document.getElementById("pageChangedLabel");
+  if (cl && diffPages[0]) {
+    if (diffPages[0].has_changes) {
+      cl.textContent = `⚠ ${diffPages[0].changed_lines} changed line(s) on this page`;
+      cl.style.color = "var(--amber)";
+    } else {
+      cl.textContent = "No changes on this page";
+      cl.style.color = "var(--green)";
+    }
+  }
+}
+
+// ── PDF Report — re-submit with the same file ───────────────────
+const pdfBtn = document.getElementById("pdfReportBtn");
+if (pdfBtn) {
+  pdfBtn.addEventListener("click", () => {
+    const origInput = document.getElementById("compareInput");
+    if (!origInput || !origInput.files.length) {
+      alert("Please select the comparison file again, then click PDF Report.");
+      return;
+    }
+    // Copy file to hidden form and submit
+    const dt = new DataTransfer();
+    dt.items.add(origInput.files[0]);
+    document.getElementById("pdfFileInput").files = dt.files;
+    pdfBtn.innerHTML = '<span class="spinner"></span>';
+    pdfBtn.disabled  = true;
+    document.getElementById("pdfExportForm").submit();
+    setTimeout(() => {
+      pdfBtn.innerHTML = '<i class="fa-solid fa-file-pdf"></i> PDF Report';
+      pdfBtn.disabled = false;
+    }, 4000);
+  });
+}
+</script>
+{% endblock %}

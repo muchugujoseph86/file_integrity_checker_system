@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}User Management — FICS{% endblock %}
+{% block breadcrumb %}Admin / User Management{% endblock %}
+{% block content %}
+<div class="page-body">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-users-gear text-cyan"></i> User Management</h2>
+      <p>Manage accounts — lock, unlock, delete, or change roles.</p>
+    </div>
+    <div class="flex gap-2">
+      <span class="badge badge-info" style="font-size:0.78rem;padding:6px 12px;">{{ users | length }} Accounts</span>
+      <span class="badge badge-success" style="font-size:0.78rem;padding:6px 12px;">{{ users | selectattr('is_active') | list | length }} Active</span>
+      <span class="badge badge-danger" style="font-size:0.78rem;padding:6px 12px;">{{ users | rejectattr('is_active') | list | length }} Locked</span>
+    </div>
+  </div>
+
+  <!-- Quick stats -->
+  <div class="stats-grid" style="margin-bottom:24px;">
+    <div class="stat-card cyan">
+      <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+      <div class="stat-value">{{ users | length }}</div>
+      <div class="stat-label">Total Users</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <div class="stat-value">{{ users | selectattr('role', 'eq', 'admin') | list | length }}</div>
+      <div class="stat-label">Admins</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon"><i class="fa-solid fa-user-check"></i></div>
+      <div class="stat-value">{{ users | selectattr('is_active') | list | length }}</div>
+      <div class="stat-label">Active</div>
+    </div>
+    <div class="stat-card red">
+      <div class="stat-icon"><i class="fa-solid fa-user-lock"></i></div>
+      <div class="stat-value">{{ users | rejectattr('is_active') | list | length }}</div>
+      <div class="stat-label">Locked</div>
+    </div>
+  </div>
+
+  <!-- Users grid -->
+  <div class="users-grid">
+    {% for u in users %}
+    <div class="user-card {% if not u.is_active %}locked{% endif %}">
+      <div class="user-card-header">
+        <div class="user-card-avatar {% if not u.is_active %}locked-av{% endif %}">
+          {{ u.username[0].upper() }}
+        </div>
+        <div class="user-card-info">
+          <div class="user-card-name">
+            {{ u.username }}
+            {% if u.id == current_user.id %}
+            <span class="badge badge-info" style="font-size:0.6rem;margin-left:4px;">YOU</span>
+            {% endif %}
+          </div>
+          <div class="user-card-email">{{ u.email }}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+          <span class="badge badge-{{ 'warning' if u.role == 'admin' else 'success' if u.role == 'analyst' else 'muted' }}">
+            {{ u.role }}
+          </span>
+          <span class="badge {% if u.is_active %}badge-success{% else %}badge-danger{% endif %}">
+            {% if u.is_active %}<i class="fa-solid fa-circle"></i> Active{% else %}<i class="fa-solid fa-lock"></i> Locked{% endif %}
+          </span>
+        </div>
+      </div>
+
+      <div class="user-card-body">
+        <div class="user-meta-row">
+          <span class="text-muted">Files Uploaded</span>
+          <span class="mono" style="color:var(--cyan);">{{ file_counts.get(u.id, 0) }}</span>
+        </div>
+        <div class="user-meta-row">
+          <span class="text-muted">Registered</span>
+          <span class="mono" style="font-size:0.75rem;">{{ u.created_at.strftime('%Y-%m-%d') }}</span>
+        </div>
+        <div class="user-meta-row">
+          <span class="text-muted">Last Login</span>
+          <span class="mono" style="font-size:0.75rem;">
+            {{ u.last_login.strftime('%Y-%m-%d %H:%M') if u.last_login else 'Never' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="user-card-actions">
+        {% if u.id != current_user.id %}
+          {% if u.is_active %}
+          <button class="btn btn-secondary btn-sm"
+                  onclick="confirmAction('lock', {{ u.id }}, '{{ u.username }}')"
+                  title="Lock this account">
+            <i class="fa-solid fa-lock"></i> Lock
+          </button>
+          {% else %}
+          <button class="btn btn-success btn-sm"
+                  onclick="confirmAction('unlock', {{ u.id }}, '{{ u.username }}')"
+                  title="Unlock this account">
+            <i class="fa-solid fa-lock-open"></i> Unlock
+          </button>
+          {% endif %}
+
+          <button class="btn btn-danger btn-sm"
+                  onclick="confirmAction('delete', {{ u.id }}, '{{ u.username }}')"
+                  title="Permanently delete account">
+            <i class="fa-solid fa-trash"></i> Delete
+          </button>
+
+          <!-- Role selector -->
+          <form method="POST"
+                action="{{ url_for('admin.change_role', user_id=u.id) }}"
+                style="display:flex;gap:4px;align-items:center;margin-left:auto;">
+            <select name="role" class="form-control"
+                    style="padding:4px 8px;font-size:0.75rem;width:auto;min-width:90px;">
+              <option value="viewer" {% if u.role == 'viewer' %}selected{% endif %}>Viewer</option>
+              <option value="analyst" {% if u.role == 'analyst' %}selected{% endif %}>Analyst</option>
+              <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>Admin</option>
+            </select>
+            <button type="submit" class="btn btn-secondary btn-sm" title="Change role">
+              <i class="fa-solid fa-exchange-alt"></i>
+            </button>
+          </form>
+        {% else %}
+          <span class="text-muted" style="font-size:0.75rem;padding:4px 6px;">
+            <i class="fa-solid fa-circle-info"></i> Your account — cannot modify
+          </span>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal-overlay" id="confirmModal">
+  <div class="modal-box">
+    <div class="modal-title" id="modalTitle">Confirm Action</div>
+    <div class="modal-body" id="modalBody">Are you sure?</div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <form method="POST" id="modalForm" style="display:inline;">
+        <button type="submit" class="btn" id="modalConfirmBtn">Confirm</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const URLS = {
+  lock:   (id) => `/admin/users/${id}/lock`,
+  unlock: (id) => `/admin/users/${id}/unlock`,
+  delete: (id) => `/admin/users/${id}/delete`,
+};
+
+const LABELS = {
+  lock:   { title: "Lock Account", btn: "Lock Account",   cls: "btn-secondary",
+             body: (u) => `Lock <strong>${u}</strong>? They will be unable to log in until unlocked.` },
+  unlock: { title: "Unlock Account", btn: "Unlock Account", cls: "btn-success",
+             body: (u) => `Unlock <strong>${u}</strong>? They will regain access immediately.` },
+  delete: { title: "Delete Account", btn: "Delete Permanently", cls: "btn-danger",
+             body: (u) => `<span style="color:var(--red)">⚠ Permanently delete <strong>${u}</strong>?</span><br><br>This will remove the account and all associated file records. <strong>This cannot be undone.</strong>` },
+};
+
+function confirmAction(action, userId, username) {
+  const cfg = LABELS[action];
+  document.getElementById("modalTitle").textContent = cfg.title;
+  document.getElementById("modalBody").innerHTML = cfg.body(username);
+  const btn = document.getElementById("modalConfirmBtn");
+  btn.textContent = cfg.btn;
+  btn.className   = `btn ${cfg.cls}`;
+  document.getElementById("modalForm").action = URLS[action](userId);
+  document.getElementById("confirmModal").classList.add("open");
+}
+
+function closeModal() {
+  document.getElementById("confirmModal").classList.remove("open");
+}
+
+document.getElementById("confirmModal").addEventListener("click", function(e) {
+  if (e.target === this) closeModal();
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModal();
+});
+</script>
+{% endblock %}

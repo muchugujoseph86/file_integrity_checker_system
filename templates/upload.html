@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Upload File — FICS{% endblock %}
+{% block breadcrumb %}Upload File{% endblock %}
+{% block content %}
+<div class="page-body" style="max-width:720px;">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-upload text-cyan"></i> Upload File</h2>
+      <p>Files are stored read-only. Hashes are computed immediately on upload.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-file-arrow-up"></i> Select File</div>
+    </div>
+    <div class="card-body">
+      <form method="POST" enctype="multipart/form-data" id="uploadForm">
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" name="file" id="fileInput" required/>
+          <div class="upload-icon"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+          <div class="upload-title">Drop file here or click to browse</div>
+          <div class="upload-sub">Max size: 100 MB — all common file types accepted</div>
+          <div class="upload-file-name" id="uploadFileName"></div>
+        </div>
+
+        <div style="margin-top:20px;padding:14px;background:var(--bg-elevated);border-radius:var(--radius);border:1px solid var(--border);">
+          <div style="font-size:0.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-muted);margin-bottom:8px;">
+            <i class="fa-solid fa-circle-info"></i> Security Note
+          </div>
+          <p style="font-size:0.82rem;color:var(--text-secondary);line-height:1.6;">
+            Uploaded files are stored in a protected directory outside the web root and immediately locked
+            read-only. Four cryptographic hashes (MD5, SHA-1, SHA-256, SHA-512) are computed and stored
+            with HMAC signatures to detect any database tampering.
+          </p>
+        </div>
+
+        <div style="margin-top:20px;display:flex;gap:12px;">
+          <button type="submit" class="btn btn-primary" id="submitBtn">
+            <i class="fa-solid fa-upload"></i> Upload &amp; Hash
+          </button>
+          <a href="{{ url_for('files.dashboard') }}" class="btn btn-secondary">
+            <i class="fa-solid fa-arrow-left"></i> Cancel
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hashing info -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title"><i class="fa-solid fa-hashtag"></i> Generated Hashes</div>
+    </div>
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;">
+        {% for algo, desc in [('MD5','128-bit, fast fingerprint'),('SHA-1','160-bit legacy'),('SHA-256','256-bit NIST standard'),('SHA-512','512-bit high-security')] %}
+        <div style="padding:14px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius);">
+          <div style="font-family:var(--font-mono);font-size:0.85rem;color:var(--cyan);font-weight:700;">{{ algo }}</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-top:3px;">{{ desc }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("uploadForm").addEventListener("submit", function() {
+  const btn = document.getElementById("submitBtn");
+  btn.innerHTML = '<span class="spinner"></span> Hashing...';
+  btn.disabled = true;
+});
+</script>
+{% endblock %}

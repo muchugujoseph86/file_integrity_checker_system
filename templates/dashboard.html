@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — FICS{% endblock %}
+{% block breadcrumb %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-body">
+
+  <div class="page-header">
+    <div class="page-header-left">
+      <h2><i class="fa-solid fa-gauge-high text-cyan"></i> Dashboard</h2>
+      <p>File integrity monitoring overview for {{ current_user.username }}</p>
+    </div>
+    <a href="{{ url_for('files.upload') }}" class="btn btn-primary">
+      <i class="fa-solid fa-upload"></i> Upload File
+    </a>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card cyan">
+      <div class="stat-icon"><i class="fa-solid fa-file-shield"></i></div>
+      <div class="stat-value">{{ files | length }}</div>
+      <div class="stat-label">Files Monitored</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-icon"><i class="fa-solid fa-hashtag"></i></div>
+      <div class="stat-value">{{ files | length * 4 }}</div>
+      <div class="stat-label">Hash Records</div>
+    </div>
+    <div class="stat-card amber">
+      <div class="stat-icon"><i class="fa-solid fa-user-shield"></i></div>
+      <div class="stat-value role-{{ current_user.role }}">{{ current_user.role | upper }}</div>
+      <div class="stat-label">Access Level</div>
+    </div>
+    {% if current_user.role == 'admin' %}
+    <div class="stat-card red">
+      <div class="stat-icon"><i class="fa-solid fa-scroll"></i></div>
+      <div class="stat-value"><a href="{{ url_for('admin.audit_logs') }}" style="color:inherit;">Logs</a></div>
+      <div class="stat-label">Audit Trail</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- File Table -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-title">
+        <i class="fa-solid fa-folder-open"></i>
+        {% if current_user.role == 'admin' %}All Uploaded Files{% else %}My Files{% endif %}
+      </div>
+    </div>
+    {% if files %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Filename</th>
+            <th>Type</th>
+            <th>Size</th>
+            <th>Uploaded</th>
+            {% if current_user.role == 'admin' %}<th>Owner</th>{% endif %}
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for f in files %}
+          <tr>
+            <td class="text-muted mono">{{ f.id }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <i class="fa-solid fa-file-code text-muted"></i>
+                <span style="font-weight:500;">{{ f.original_filename | truncate(40) }}</span>
+              </div>
+            </td>
+            <td><span class="badge badge-info">{{ f.file_extension or 'bin' }}</span></td>
+            <td class="mono text-muted">{{ (f.file_size / 1024) | round(1) }} KB</td>
+            <td class="mono text-muted" style="font-size:0.78rem;">{{ f.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</td>
+            {% if current_user.role == 'admin' %}
+            <td class="text-muted" style="font-size:0.82rem;">{{ f.owner.username if f.owner else 'N/A' }}</td>
+            {% endif %}
+            <td>
+              <div class="flex gap-2">
+                <a href="{{ url_for('files.file_detail', file_id=f.id) }}" class="btn btn-secondary btn-sm">
+                  <i class="fa-solid fa-eye"></i>
+                </a>
+                <a href="{{ url_for('files.compare', file_id=f.id) }}" class="btn btn-secondary btn-sm">
+                  <i class="fa-solid fa-code-compare"></i>
+                </a>
+                <a href="{{ url_for('files.export_report', file_id=f.id) }}" class="btn btn-secondary btn-sm" title="Export JSON">
+                  <i class="fa-solid fa-download"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="fa-solid fa-folder-open"></i>
+      <p>No files uploaded yet.</p>
+      <a href="{{ url_for('files.upload') }}" class="btn btn-primary mt-2">
+        <i class="fa-solid fa-upload"></i> Upload First File
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
